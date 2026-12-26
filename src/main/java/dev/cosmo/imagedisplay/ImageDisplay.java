@@ -66,7 +66,7 @@ public final class ImageDisplay extends JavaPlugin implements Listener {
             this.tabBridge.enable();
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        Bukkit.getPluginManager().registerEvents(new ChatPlaceholderPermissionListener(service), this);
+        Bukkit.getPluginManager().registerEvents(new ChatPlaceholderPermissionListener(service, messageService), this);
 
         ImageDisplayCommand command = new ImageDisplayCommand(this, service, messageService);
         Objects.requireNonNull(getCommand("imagedisplay")).setExecutor(command);

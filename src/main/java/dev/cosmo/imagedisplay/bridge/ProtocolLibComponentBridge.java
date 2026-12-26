@@ -8,6 +8,7 @@ import com.comphenix.protocol.events.PacketAdapter;
 import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.events.PacketEvent;
 import com.comphenix.protocol.reflect.StructureModifier;
+import com.comphenix.protocol.utility.MinecraftReflection;
 import com.comphenix.protocol.wrappers.PlayerInfoData;
 import com.comphenix.protocol.wrappers.WrappedChatComponent;
 import com.comphenix.protocol.wrappers.WrappedDataValue;
@@ -81,6 +82,9 @@ public final class ProtocolLibComponentBridge {
         Player viewer = event.getPlayer();
         PacketType packetType = packet.getType();
         processWrappedModifier(packet.getChatComponents(), viewer);
+        if (PacketType.Play.Server.CHAT.equals(packetType)) {
+            processOptionalComponents(packet, viewer);
+        }
         if (PacketType.Play.Server.SCOREBOARD_TEAM.equals(packetType)) {
             processTeamParameters(packet, viewer);
         }
@@ -89,6 +93,26 @@ public final class ProtocolLibComponentBridge {
         }
         if (isPlayerInfoType(packetType)) {
             processPlayerInfoData(packet, viewer);
+        }
+    }
+
+    /**
+     * Replaces tokens in optional components, used by player chat since 26.3.
+     */
+    private void processOptionalComponents(PacketContainer packet, Player viewer) {
+        Class<?> componentClass = MinecraftReflection.getIChatBaseComponentClass();
+        StructureModifier<Object> modifier = packet.getModifier();
+        for (int i = 0; i < modifier.size(); i++) {
+            if (!(modifier.readSafely(i) instanceof Optional<?> optional)
+                    || !componentClass.isInstance(optional.orElse(null))) {
+                continue;
+            }
+
+            WrappedChatComponent wrapped = WrappedChatComponent.fromHandle(optional.get());
+            WrappedChatComponent replaced = replaceWrapped(wrapped, viewer);
+            if (replaced != wrapped) {
+                modifier.write(i, Optional.of(replaced.getHandle()));
+            }
         }
     }
 

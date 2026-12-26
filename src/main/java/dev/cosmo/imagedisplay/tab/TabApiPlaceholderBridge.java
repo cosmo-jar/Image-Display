@@ -2,7 +2,6 @@ package dev.cosmo.imagedisplay.tab;
 
 import dev.cosmo.imagedisplay.api.ImageDisplayApi;
 import dev.cosmo.imagedisplay.i18n.MessageService;
-import java.io.File;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Set;
@@ -11,8 +10,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
-import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
 
 public final class TabApiPlaceholderBridge {
@@ -25,7 +22,6 @@ public final class TabApiPlaceholderBridge {
     private boolean tabLoadListenerRegistered;
     private Object tabLoadEventHandlerProxy;
     private Object boundPlaceholderManager;
-    private boolean warnedAboutTabMiniMessage;
 
     public TabApiPlaceholderBridge(Plugin plugin, ImageDisplayApi api, MessageService messages) {
         this.plugin = plugin;
@@ -45,7 +41,6 @@ public final class TabApiPlaceholderBridge {
             }
             registerExistingTexturePlaceholders(handles);
             enabled = true;
-            warnIfTabMiniMessageEnabled();
             forceTabVisualRefresh();
         } catch (Throwable throwable) {
             messages.consoleWarn("log.tab.bridge-enable-failed", throwable);
@@ -253,30 +248,6 @@ public final class TabApiPlaceholderBridge {
             current = current.getCause();
         }
         return false;
-    }
-
-    private void warnIfTabMiniMessageEnabled() {
-        try {
-            Plugin tab = Bukkit.getPluginManager().getPlugin("TAB");
-            if (tab == null || !tab.isEnabled()) {
-                return;
-            }
-
-            File configFile = new File(tab.getDataFolder(), "config.yml");
-            if (!configFile.isFile()) {
-                return;
-            }
-
-            FileConfiguration config = YamlConfiguration.loadConfiguration(configFile);
-            boolean miniMessageSupport = config.getBoolean("components.minimessage-support", true);
-            if (warnedAboutTabMiniMessage || !miniMessageSupport) {
-                return;
-            }
-
-            warnedAboutTabMiniMessage = true;
-            messages.consoleWarn("log.tab.minimessage-enabled-warning");
-        } catch (Throwable ignored) {
-        }
     }
 
     private record TabHandles(

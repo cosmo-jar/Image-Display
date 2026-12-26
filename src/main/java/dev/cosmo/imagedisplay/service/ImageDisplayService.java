@@ -54,10 +54,11 @@ public final class ImageDisplayService implements ImageDisplayApi {
     private static final Pattern TEXTURE_TAG_PATTERN = Pattern.compile("(?i)<texture:([a-z0-9_\\-]+)>");
     private static final Pattern IMAGE_EXTENSION_PATTERN = Pattern.compile("(?i).+\\.(png|jpg|jpeg|webp)$");
     private static final Pattern INVALID_ID_PATTERN = Pattern.compile("[^a-z0-9_\\-]");
-    private static final Pattern BRIDGE_TOKEN_PATTERN = Pattern.compile("__IMAGEDISPLAY_([a-z0-9_\\-]+)__");
     private static final Pattern RAW_PLACEHOLDER_PATTERN = Pattern.compile("(?i)%imagedisplay_([a-z0-9_\\-\\.]+)%");
-    private static final String BRIDGE_TOKEN_PREFIX = "__IMAGEDISPLAY_";
+    // Different at every start, so that nobody can type a token.
+    private static final String BRIDGE_TOKEN_PREFIX = "__IMAGEDISPLAY_" + UUID.randomUUID().toString().replace("-", "") + "_";
     private static final String BRIDGE_TOKEN_SUFFIX = "__";
+    private static final Pattern BRIDGE_TOKEN_PATTERN = Pattern.compile(BRIDGE_TOKEN_PREFIX + "([a-z0-9_\\-]+)" + BRIDGE_TOKEN_SUFFIX);
     private static final int TILE_SIZE = 8;
     private static final int SKIN_SIZE = 64;
     private static final int DEFAULT_MIN_PROTOCOL_1_21_9 = 773;
@@ -444,8 +445,12 @@ public final class ImageDisplayService implements ImageDisplayApi {
         if (raw == null || raw.isEmpty()) {
             return false;
         }
-        return (raw.contains(BRIDGE_TOKEN_PREFIX) && raw.contains(BRIDGE_TOKEN_SUFFIX))
-                || raw.toLowerCase().contains("%imagedisplay_");
+        return containsBridgeToken(raw) || raw.toLowerCase().contains("%imagedisplay_");
+    }
+
+    @Override
+    public boolean containsBridgeToken(String raw) {
+        return raw != null && raw.contains(BRIDGE_TOKEN_PREFIX);
     }
 
     private Component replaceLiteral(Component source, String literal, Component replacement) {
@@ -1142,15 +1147,9 @@ public final class ImageDisplayService implements ImageDisplayApi {
                 out.append('\n');
             }
             for (String token : valuesGrid.get(rowIndex)) {
-                String value = extractValuePart(token);
-                if (value == null || value.isBlank()) {
-                    continue;
-                }
-                String signature = extractSignaturePart(token);
-                if (signature != null && !signature.isBlank()) {
-                    out.append("<head:signed_texture:").append(value).append(';').append(signature).append('>');
-                } else {
-                    out.append("<head:signed_texture:").append(value).append('>');
+                String hash = extractTextureHash(extractValuePart(token));
+                if (hash != null) {
+                    out.append("<head_texture:").append(hash).append('>');
                 }
             }
         }
@@ -1212,15 +1211,20 @@ public final class ImageDisplayService implements ImageDisplayApi {
         return token.substring(0, split);
     }
 
-    private static String extractSignaturePart(String token) {
-        if (token == null || token.isBlank()) {
-            return "";
+    private static String extractTextureHash(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
         }
-        int split = token.indexOf(';');
-        if (split < 0 || split + 1 >= token.length()) {
-            return "";
+        try {
+            String json = new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
+            String url = JsonParser.parseString(json).getAsJsonObject()
+                    .getAsJsonObject("textures")
+                    .getAsJsonObject("SKIN")
+                    .get("url").getAsString();
+            return url.substring(url.lastIndexOf('/') + 1);
+        } catch (RuntimeException ignored) {
+            return null;
         }
-        return token.substring(split + 1);
     }
 
     private static String trimToEmpty(String value) {
