@@ -47,4 +47,3 @@ log:
     refresh-failed: "Не удалось обновить TAB image placeholders"
     force-refresh-failed: "Не удалось принудительно обновить визуал TAB"
     load-listener-register-failed: "Не удалось зарегистрировать TAB load listener"
-    minimessage-enabled-warning: "В конфиге TAB включен components.minimessage-support=true. Для показа картинок в tabprefix/tagprefix отключите его и выполните /tab reload."
