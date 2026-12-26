@@ -1142,15 +1142,9 @@ public final class ImageDisplayService implements ImageDisplayApi {
                 out.append('\n');
             }
             for (String token : valuesGrid.get(rowIndex)) {
-                String value = extractValuePart(token);
-                if (value == null || value.isBlank()) {
-                    continue;
-                }
-                String signature = extractSignaturePart(token);
-                if (signature != null && !signature.isBlank()) {
-                    out.append("<head:signed_texture:").append(value).append(';').append(signature).append('>');
-                } else {
-                    out.append("<head:signed_texture:").append(value).append('>');
+                String hash = extractTextureHash(extractValuePart(token));
+                if (hash != null) {
+                    out.append("<head_texture:").append(hash).append('>');
                 }
             }
         }
@@ -1212,15 +1206,20 @@ public final class ImageDisplayService implements ImageDisplayApi {
         return token.substring(0, split);
     }
 
-    private static String extractSignaturePart(String token) {
-        if (token == null || token.isBlank()) {
-            return "";
+    private static String extractTextureHash(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
         }
-        int split = token.indexOf(';');
-        if (split < 0 || split + 1 >= token.length()) {
-            return "";
+        try {
+            String json = new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
+            String url = JsonParser.parseString(json).getAsJsonObject()
+                    .getAsJsonObject("textures")
+                    .getAsJsonObject("SKIN")
+                    .get("url").getAsString();
+            return url.substring(url.lastIndexOf('/') + 1);
+        } catch (RuntimeException ignored) {
+            return null;
         }
-        return token.substring(split + 1);
     }
 
     private static String trimToEmpty(String value) {
