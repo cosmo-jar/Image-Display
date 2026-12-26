@@ -54,10 +54,11 @@ public final class ImageDisplayService implements ImageDisplayApi {
     private static final Pattern TEXTURE_TAG_PATTERN = Pattern.compile("(?i)<texture:([a-z0-9_\\-]+)>");
     private static final Pattern IMAGE_EXTENSION_PATTERN = Pattern.compile("(?i).+\\.(png|jpg|jpeg|webp)$");
     private static final Pattern INVALID_ID_PATTERN = Pattern.compile("[^a-z0-9_\\-]");
-    private static final Pattern BRIDGE_TOKEN_PATTERN = Pattern.compile("__IMAGEDISPLAY_([a-z0-9_\\-]+)__");
     private static final Pattern RAW_PLACEHOLDER_PATTERN = Pattern.compile("(?i)%imagedisplay_([a-z0-9_\\-\\.]+)%");
-    private static final String BRIDGE_TOKEN_PREFIX = "__IMAGEDISPLAY_";
+    // Different at every start, so that nobody can type a token.
+    private static final String BRIDGE_TOKEN_PREFIX = "__IMAGEDISPLAY_" + UUID.randomUUID().toString().replace("-", "") + "_";
     private static final String BRIDGE_TOKEN_SUFFIX = "__";
+    private static final Pattern BRIDGE_TOKEN_PATTERN = Pattern.compile(BRIDGE_TOKEN_PREFIX + "([a-z0-9_\\-]+)" + BRIDGE_TOKEN_SUFFIX);
     private static final int TILE_SIZE = 8;
     private static final int SKIN_SIZE = 64;
     private static final int DEFAULT_MIN_PROTOCOL_1_21_9 = 773;
@@ -444,8 +445,12 @@ public final class ImageDisplayService implements ImageDisplayApi {
         if (raw == null || raw.isEmpty()) {
             return false;
         }
-        return (raw.contains(BRIDGE_TOKEN_PREFIX) && raw.contains(BRIDGE_TOKEN_SUFFIX))
-                || raw.toLowerCase().contains("%imagedisplay_");
+        return containsBridgeToken(raw) || raw.toLowerCase().contains("%imagedisplay_");
+    }
+
+    @Override
+    public boolean containsBridgeToken(String raw) {
+        return raw != null && raw.contains(BRIDGE_TOKEN_PREFIX);
     }
 
     private Component replaceLiteral(Component source, String literal, Component replacement) {

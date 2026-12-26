@@ -16,7 +16,7 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 
 public final class ChatPlaceholderPermissionListener implements Listener {
-    private static final Pattern IMAGE_PLACEHOLDER_PATTERN = Pattern.compile("(?i)%imagedisplay_([a-z0-9_\\-.]+)%|__imagedisplay_([a-z0-9_\\-]+)__");
+    private static final Pattern IMAGE_PLACEHOLDER_PATTERN = Pattern.compile("(?i)[%{]imagedisplay_([^%{}]*)([%{}])");
     private static final Pattern LEGACY_COLOR_PATTERN = Pattern.compile("(?i)[&\\u00a7](?:#[0-9a-f]{6}|[0-9a-fk-orx])");
 
     private final ImageDisplayApi api;
@@ -68,15 +68,32 @@ public final class ChatPlaceholderPermissionListener implements Listener {
             return true;
         }
 
-        String unformatted = MiniMessage.miniMessage().stripTags(LEGACY_COLOR_PATTERN.matcher(message).replaceAll(""));
-        return canUseTextures(player, message) && canUseTextures(player, unformatted);
+        // Removing a color can leave another one behind it, so this goes on until nothing changes.
+        String text = message;
+        String previous;
+        do {
+            if (!canUseTextures(player, text)) {
+                return false;
+            }
+            previous = text;
+            text = MiniMessage.miniMessage().stripTags(LEGACY_COLOR_PATTERN.matcher(text).replaceAll(""));
+        } while (!text.equals(previous));
+        return true;
     }
 
     private boolean canUseTextures(Player player, String text) {
+        if (api.containsBridgeToken(text)) {
+            return false;
+        }
+
+        // One character further each time, because two placeholders can share a "%".
         Matcher matcher = IMAGE_PLACEHOLDER_PATTERN.matcher(text);
-        while (matcher.find()) {
-            String textureId = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
-            if (!api.canUseTextureInChat(player, textureId)) {
+        for (int from = 0; matcher.find(from); from = matcher.start() + 1) {
+            // With another placeholder inside, the image is not known yet.
+            boolean allowed = matcher.group(2).equals("{")
+                    ? player.isOp() || player.hasPermission("*")
+                    : api.canUseTextureInChat(player, matcher.group(1));
+            if (!allowed) {
                 return false;
             }
         }

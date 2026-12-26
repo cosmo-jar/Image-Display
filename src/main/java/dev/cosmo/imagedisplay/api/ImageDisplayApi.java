@@ -57,6 +57,8 @@ public interface ImageDisplayApi {
 
     boolean mayContainBridgeTokens(String raw);
 
+    boolean containsBridgeToken(String raw);
+
     void reload();
 }
 
