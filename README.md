@@ -125,7 +125,7 @@ requires:
 imagedisplay_logo
 ```
 
-This permission check is applied only when players try to use Image Display placeholders in chat. I plan to expand the permissions in the future.
+This permission check is applied when players use images in chat, commands and anvil names.
 
 ### Required plugins
 
